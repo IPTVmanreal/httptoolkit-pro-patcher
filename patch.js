@@ -1,12 +1,11 @@
-const { HttpsProxyAgent } = require('https-proxy-agent')
-const axios = require('axios').default
-const electron = require('electron')
-const express = require('express')
-const fs = require('fs')
+const { HttpsProxyAgent } = await import('https-proxy-agent')
+const axios = (await import('axios')).default
+const expressModule = (await import('express')).default
+const fsSync = await import('fs')
 
 function showPatchError(message) {
   console.error(message)
-  electron.dialog.showErrorBox('Patch Error', message + '\n\nPlease report this issue on the GitHub repository (github.com/XielQs/httptoolkit-pro-patcher)')
+  dialog.showErrorBox('Patch Error', message + '\n\nPlease report this issue on the GitHub repository (github.com/XielQs/httptoolkit-pro-patcher)')
 }
 
 const axiosInstance = axios.create({
@@ -29,11 +28,11 @@ const tempPath = path.join(os.tmpdir(), 'httptoolkit-patch')
 process.env.APP_URL = `http://localhost:${port}`
 console.log(`[Patcher] Selected temp path: ${tempPath}`)
 
-const app = express()
+const expressApp = expressModule()
 
-app.disable('x-powered-by')
+expressApp.disable('x-powered-by')
 
-app.all('*', async (req, res) => {
+expressApp.all('*', async (req, res) => {
   console.log(`[Patcher] Request to: ${req.url}`)
 
   let filePath = path.join(tempPath, new URL(req.url, process.env.APP_URL).pathname === '/' ? 'index.html' : new URL(req.url, process.env.APP_URL).pathname)
@@ -44,14 +43,14 @@ app.all('*', async (req, res) => {
   //? Prevent loading service worker to avoid caching issues
   if (new URL(req.url, process.env.APP_URL).pathname === '/ui-update-worker.js') return res.status(404).send('Not found')
 
-  if (!fs.existsSync(tempPath)) {
+  if (!fsSync.existsSync(tempPath)) {
     console.log(`[Patcher] Temp path not found, creating: ${tempPath}`)
-    fs.mkdirSync(tempPath)
+    fsSync.mkdirSync(tempPath)
   }
 
   if (!(await hasInternet())) {
     console.log(`[Patcher] No internet connection, trying to serve directly from temp path`)
-    if (fs.existsSync(filePath)) {
+    if (fsSync.existsSync(filePath)) {
       console.log(`[Patcher] Serving from temp path: ${filePath}`)
       res.sendFile(filePath)
     } else {
@@ -62,10 +61,10 @@ app.all('*', async (req, res) => {
   }
 
   try {
-    if (fs.existsSync(filePath)) { //? Check if file exists in temp path
+    if (fsSync.existsSync(filePath)) { //? Check if file exists in temp path
       try {
         const remoteDate = await axiosInstance.head(req.url).then(res => new Date(res.headers['last-modified']))
-        if (remoteDate < new Date(fs.statSync(filePath).mtime)) {
+        if (remoteDate < new Date(fsSync.statSync(filePath).mtime)) {
           console.log(`[Patcher] File not changed, serving from temp path`)
           res.sendFile(filePath)
           return
@@ -80,9 +79,9 @@ app.all('*', async (req, res) => {
     for (const [key, value] of Object.entries(remoteFile.headers)) res.setHeader(key, value)
 
     const recursiveMkdir = dir => {
-      if (!fs.existsSync(dir)) {
+      if (!fsSync.existsSync(dir)) {
         recursiveMkdir(path.dirname(dir))
-        fs.mkdirSync(dir)
+        fsSync.mkdirSync(dir)
       }
     }
 
@@ -123,7 +122,7 @@ app.all('*', async (req, res) => {
         }
       }
     }
-    fs.writeFileSync(filePath, data)
+    fsSync.writeFileSync(filePath, data)
     console.log(`[Patcher] File downloaded and saved: ${filePath}`)
     res.sendFile(filePath)
   } catch (e) {
@@ -132,18 +131,18 @@ app.all('*', async (req, res) => {
   }
 })
 
-app.listen(port, () => console.log(`[Patcher] Server listening on port ${port}`))
+expressApp.listen(port, () => console.log(`[Patcher] Server listening on port ${port}`))
 
-electron.app.on('ready', () => {
+app.on('ready', () => {
   //? Patching CORS headers to allow requests from localhost
-  electron.session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
+  session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
     //* Blocking unwanted requests to prevent tracking
     const blockedHosts = ['events.httptoolkit.tech']
     if (blockedHosts.includes(new URL(details.url).hostname) || details.url.includes('sentry')) return callback({ cancel: true })
     details.requestHeaders.Origin = 'https://app.httptoolkit.tech'
     callback({ requestHeaders: details.requestHeaders })
   })
-  electron.session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     details.responseHeaders['Access-Control-Allow-Origin'] = [`http://localhost:${port}`]
     delete details.responseHeaders['access-control-allow-origin']
     callback({ responseHeaders: details.responseHeaders })
@@ -151,4 +150,4 @@ electron.app.on('ready', () => {
 })
 
 //? Disable caching for all requests
-electron.app.commandLine.appendSwitch('disable-http-cache')
+app.commandLine.appendSwitch('disable-http-cache')

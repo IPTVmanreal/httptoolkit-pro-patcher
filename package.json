@@ -1,6 +1,6 @@
 {
   "name": "httptoolkit-pro-patcher",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Basic program that patches pro version to HTTP Toolkit",
   "main": "index.js",
   "type": "module",
@@ -10,14 +10,15 @@
   "author": "XielQ",
   "license": "MIT",
   "dependencies": {
-    "@electron/asar": "^3.2.9",
-    "chalk": "4",
+    "@electron/asar": "^4.0.1",
+    "@electron/fuses": "^1.8.0",
+    "chalk": "^5.6.2",
     "prompts": "^2.4.2",
-    "yargs": "^17.7.2"
+    "yargs": "^18.0.0"
   },
   "devDependencies": {
-    "@types/node": "^20.14.9",
+    "@types/node": "^25.2.3",
     "@types/prompts": "^2.4.9",
-    "@types/yargs": "^17.0.32"
+    "@types/yargs": "^17.0.35"
   }
 }

@@ -1,5 +1,3 @@
-<h1 align="center">THIS SOFTWARE IS CURRENTLY IN THE PROCESS OF BEING MODIFIED TO WORK ON NEWER VERSIONS OF HTTP TOOLKIT, THIS IS CURRENTLY AN ARCHIVE OF A BROKEN VERSION</h1>
-
 <h1 align="center">HTTP Toolkit Pro Patcher</h1>
 
 This is a simple tool to patch HTTP Toolkit to enable the Pro features without a license or subscription. **But please consider supporting the developer by purchasing a license if you find the HTTP Toolkit useful.**
@@ -59,7 +57,7 @@ This tool simply creates a server *(at port 5067)* and acts as like a MITM proxy
 
 ## Requirements
 
-- [Node.js](https://nodejs.org) (v15 or higher) (with npm 7 at least)
+- [Node.js](https://nodejs.org) (v20 or higher)
 
 ## Compatibility
 
