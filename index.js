@@ -1,6 +1,7 @@
 // @ts-check
 import { spawn } from 'child_process'
 import { extractAll, createPackage } from '@electron/asar'
+import { flipFuses, FuseVersion, FuseV1Options } from '@electron/fuses'
 import prompts from 'prompts'
 import yargs from 'yargs'
 import chalk from 'chalk'
@@ -132,6 +133,34 @@ const patchApp = async () => {
     console.log(chalk.yellowBright(`[+] Adding a custom global proxy: ${chalk.bold(globalProxy)}`))
   }
 
+  // Flip Electron fuses to disable asar integrity validation (required for v1.24.4+)
+  console.log(chalk.yellowBright('[+] Flipping Electron fuses...'))
+  try {
+    const electronBinary = isMac
+      ? path.resolve(appPath, '..', 'Frameworks', 'Electron Framework.framework', 'Electron Framework')
+      : isWin
+        ? path.resolve(appPath, '..', 'HTTP Toolkit.exe')
+        : path.resolve(appPath, '..', 'httptoolkit')
+
+    await flipFuses(electronBinary, {
+      version: FuseVersion.V1,
+      resetAdHocDarwinSignature: isMac && process.arch === 'arm64',
+      [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: false,
+      [FuseV1Options.OnlyLoadAppFromAsar]: false,
+    })
+    console.log(chalk.greenBright('[+] Electron fuses flipped successfully'))
+
+    if (isMac) {
+      const appDir = path.resolve(appPath, '..', '..')
+      const proc = spawn(`xattr -cr "${appDir}"`, { stdio: 'inherit', shell: true })
+      await new Promise(resolve => proc.on('close', resolve))
+      console.log(chalk.greenBright('[+] Cleared quarantine attributes'))
+    }
+  } catch (e) {
+    console.error(chalk.redBright('[-] Failed to flip Electron fuses'), e)
+    process.exit(1)
+  }
+
   console.log(chalk.yellowBright('[+] Extracting app...'))
 
   ;['SIGINT', 'SIGTERM'].forEach(signal => process.on(signal, cleanUp))
@@ -179,7 +208,7 @@ const patchApp = async () => {
   console.log(chalk.greenBright('[+] Patched index.js'))
   console.log(chalk.yellowBright('[+] Installing dependencies...'))
   try {
-    const proc = spawn('npm install express axios', { cwd: tempPath, stdio: 'inherit', shell: true })
+    const proc = spawn('npm install express axios https-proxy-agent', { cwd: tempPath, stdio: 'inherit', shell: true })
     activeProcesses.push(proc)
     await new Promise(resolve =>
       proc.on('close', resolve)
